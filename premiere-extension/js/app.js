@@ -1158,8 +1158,12 @@
       // Checklist items are the panel's own, so their text can be edited here.
       // (Tagged lines are script text with formatting - edit those in BijouDocs.)
       text.className += ' editable';
-      text.title = 'Click to edit';
+      text.title = 'Click to edit, double-click to copy';
       text.addEventListener('click', function () { startTextEdit(text, e); });
+    }
+    if (e.kind === 'line') {
+      text.title = 'Double-click to copy';
+      text.addEventListener('dblclick', function () { copyText(e.text); });
     }
     main.appendChild(text);
     // The BijouDocs note attached to a tagged line, shown under it (click to edit).
@@ -1254,6 +1258,35 @@
   }
 
 
+  // Done from the page rather than left to Ctrl+C, which Premiere can take.
+  function copyText(value) {
+    var box = document.createElement('textarea');
+    box.value = value;
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    box.select();
+    var ok = document.execCommand('copy');
+    box.remove();
+    showStatus(ok ? 'Copied' : 'Could not copy', ok ? 'saved' : 'error');
+  }
+
+  // Double-click in an edit box = select everything and copy it. The first click
+  // is what opened the box, so a second press right after counts as the double.
+  var copying = false;
+  function copyOnDoubleClick(input) {
+    var openedAt = Date.now();
+    input.addEventListener('mousedown', function (ev) {
+      if (ev.detail < 2 && Date.now() - openedAt > 500) return;
+      ev.preventDefault();
+      copying = true;
+      copyText(input.value);
+      input.focus();
+      input.select();
+      copying = false;
+    });
+  }
+
   // Click a to-do's text to edit it in place: Enter or clicking away saves,
   // Escape cancels. The Premiere marker is renamed to match.
   function startTextEdit(textEl, e) {
@@ -1264,7 +1297,7 @@
     input.setAttribute('aria-label', 'Edit to-do text');
     var done = false;
     function finish(save) {
-      if (done) return;
+      if (done || copying) return;
       done = true;
       var v = input.value.trim();
       if (save && v && v !== e.text) editChecklistText(e, v);
@@ -1278,6 +1311,7 @@
     textEl.replaceWith(input);
     input.focus();
     input.select();
+    copyOnDoubleClick(input);
   }
 
   function startNoteEdit(noteEl, e) {
@@ -1288,7 +1322,7 @@
     input.setAttribute('aria-label', 'Edit note');
     var done = false;
     function finish(save) {
-      if (done) return;
+      if (done || copying) return;
       done = true;
       if (save && input.value !== e.note) editNote(e, input.value.trim());
       else renderChecklist();
@@ -1301,6 +1335,7 @@
     noteEl.replaceWith(input);
     input.focus();
     input.select();
+    copyOnDoubleClick(input);
   }
 
   // Saves a tagged line's note (clearing it removes the note). Undoable.
