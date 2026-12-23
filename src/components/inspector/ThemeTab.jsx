@@ -4,6 +4,7 @@ import Icon from '../icons.jsx'
 import { THEME_TOKENS, DEFAULT_CUSTOM_THEME_COLORS } from '../../lib/themeTokens.js'
 import { THEME_VARIANTS, activeVariant } from '../../lib/themeVariants.js'
 import { familyOfTheme, defaultMemberOf, baseThemeOf } from '../../lib/themeFamilies.js'
+import { previewFade } from '../../lib/flowMode.js'
 
 // Swatch colors are hardcoded here (not read from CSS vars) so every theme's
 // preview renders correctly regardless of which theme is currently active —
@@ -72,6 +73,8 @@ export default function ThemeTab() {
   const glassFrost = useStore((s) => s.glassFrost)
   const themeFamilyPick = useStore((s) => s.themeFamilyPick)
   const setGlassFrost = useStore((s) => s.setGlassFrost)
+  const flowFade = useStore((s) => s.flowFade)
+  const setFlowFade = useStore((s) => s.setFlowFade)
   const editorPageContrast = useStore((s) => s.editorPageContrast)
   const toggleEditorPageContrast = useStore((s) => s.toggleEditorPageContrast)
   const customThemes = useStore((s) => s.customThemes)
@@ -101,6 +104,23 @@ export default function ThemeTab() {
       >
         <input type="checkbox" checked={editorPageContrast} onChange={toggleEditorPageContrast} />
         Page contrast
+      </label>
+      <label className="glass-frost" title="Flow mode: how far the other lines fade while you write">
+        Flow mode fade
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={flowFade}
+          onChange={(e) => {
+            previewFade(true)
+            setFlowFade(+e.target.value)
+          }}
+          onPointerUp={() => previewFade(false)}
+          onKeyUp={() => previewFade(false)}
+          onBlur={() => previewFade(false)}
+          aria-label="Flow mode fade"
+        />
       </label>
       {CARDS.map((c) => {
         const open = c.members.some((m) => m.id === theme)

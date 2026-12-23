@@ -328,6 +328,10 @@ export const CHANGELOG = {
     'Text uses the full width of the page. The buttons for a line now float in when you point at its right end, and hide while you type',
     'Ctrl+Z no longer spends presses on steps where nothing changed',
     'Section names on the timeline no longer overlap, checkboxes and color swatches fit dark themes, and the list of tagged lines sits on the page instead of the wallpaper'
+  ],
+  '0.5.93': [
+    'New Flow mode: while you write, the line you are on stays in the middle of the screen and the other lines fade back. Scroll or move the mouse and everything comes back. Ctrl+Alt+F, or the new button beside Focus mode',
+    'How strong the fade is: the Flow mode fade slider at the top of the Theme tab'
   ]
 }
 

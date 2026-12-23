@@ -11,6 +11,8 @@ export default function TabBar({ script }) {
   const closeTab = useStore((s) => s.closeTab)
   const focusMode = useStore((s) => s.focusMode)
   const toggleFocusMode = useStore((s) => s.toggleFocusMode)
+  const flowMode = useStore((s) => s.flowMode)
+  const toggleFlowMode = useStore((s) => s.toggleFlowMode)
   const sidebarHidden = useStore((s) => s.sidebarHidden)
   const padOpen = useStore((s) => s.scratchpad.open)
   const toggleScratchpad = useStore((s) => s.toggleScratchpad)
@@ -96,6 +98,13 @@ export default function TabBar({ script }) {
           title={'Focus mode — hide everything but the script' + kb('focusMode')}
         >
           <Icon name="focus" />
+        </button>
+        <button
+          className={'icon-btn tb-icon' + (flowMode ? ' active' : '')}
+          onClick={toggleFlowMode}
+          title={'Flow mode — your line stays in the middle and the others fade while you write' + kb('flowMode')}
+        >
+          <Icon name="flow" />
         </button>
         <button className="icon-btn tb-icon" onClick={openTeleprompter} title="Teleprompter — distraction-free reading view">
           <Icon name="teleprompter" />

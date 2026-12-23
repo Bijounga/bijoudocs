@@ -279,6 +279,9 @@ export const useStore = create(
     hideNotes: false,
     // Minimal look: outlined tags, no bars down the left, quieter chrome (see styles.css [data-minimal]).
     minimalMode: false,
+    // Flow mode: your line stays in the middle and the others fade while you write; flowFade is how much, 0 to 100.
+    flowMode: false,
+    flowFade: 75,
     // How wide the script's page is, in px at 100% (drag its edges to change it).
     pageWidth: 760,
     zoom: 1,
@@ -481,6 +484,8 @@ export const useStore = create(
         if (settings && typeof settings.mapHideBars === 'boolean') s.mapHideBars = settings.mapHideBars
         if (settings && typeof settings.commentAuthor === 'string' && settings.commentAuthor.trim()) s.commentAuthor = settings.commentAuthor.trim()
         if (settings && typeof settings.minimalMode === 'boolean') s.minimalMode = settings.minimalMode
+        if (settings && typeof settings.flowMode === 'boolean') s.flowMode = settings.flowMode
+        if (settings && typeof settings.flowFade === 'number') s.flowFade = settings.flowFade
         if (settings && typeof settings.pageWidth === 'number' && settings.pageWidth >= 480 && settings.pageWidth <= 2400) s.pageWidth = settings.pageWidth
         if (settings && typeof settings.commentsInMargin === 'boolean') s.commentsInMargin = settings.commentsInMargin
         if (settings && settings.themeVariants && typeof settings.themeVariants === 'object') s.themeVariants = settings.themeVariants
@@ -694,6 +699,8 @@ export const useStore = create(
         mapHideBars: s.mapHideBars,
         commentAuthor: s.commentAuthor,
         minimalMode: s.minimalMode,
+        flowMode: s.flowMode,
+        flowFade: s.flowFade,
         pageWidth: s.pageWidth,
         commentsInMargin: s.commentsInMargin,
         themeVariants: s.themeVariants,
@@ -1315,6 +1322,18 @@ export const useStore = create(
     toggleMinimalMode() {
       set((s) => {
         s.minimalMode = !s.minimalMode
+      })
+      get().saveAppSettings()
+    },
+    toggleFlowMode() {
+      set((s) => {
+        s.flowMode = !s.flowMode
+      })
+      get().saveAppSettings()
+    },
+    setFlowFade(v) {
+      set((s) => {
+        s.flowFade = Math.max(0, Math.min(100, Math.round(v)))
       })
       get().saveAppSettings()
     },

@@ -270,6 +270,11 @@ export function useGlobalKeydown() {
         st.toggleMinimalMode()
         return
       }
+      if (combo === st.keybinds.flowMode) {
+        e.preventDefault()
+        st.toggleFlowMode()
+        return
+      }
       if (combo === st.keybinds.subsection && activeLineKey) {
         e.preventDefault()
         const [secId, lineId] = activeLineKey.split(':')

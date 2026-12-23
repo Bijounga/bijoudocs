@@ -23,6 +23,7 @@ import { installGlobalDragSelectListeners } from './state/dragSelect.js'
 import { THEME_TOKENS } from './lib/themeTokens.js'
 import { activeVariant } from './lib/themeVariants.js'
 import { startRefraction, stopRefraction } from './lib/glassRefraction.js'
+import { startFlow, stopFlow } from './lib/flowMode.js'
 import { themeAttrs, baseThemeOf } from './lib/themeFamilies.js'
 
 export default function App() {
@@ -39,6 +40,8 @@ export default function App() {
   const glassFrost = useStore((s) => s.glassFrost)
   const editorPageContrast = useStore((s) => s.editorPageContrast)
   const minimalMode = useStore((s) => s.minimalMode)
+  const flowMode = useStore((s) => s.flowMode)
+  const flowFade = useStore((s) => s.flowFade)
   const scripts = useStore((s) => s.scripts)
   const currentScriptId = useStore((s) => s.currentScriptId)
   const focusMode = useStore((s) => s.focusMode)
@@ -169,6 +172,17 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-minimal', minimalMode ? 'on' : 'off')
   }, [minimalMode])
+  // Flow mode (lib/flowMode.js). The strength is two opacities: the lines beside yours, and the rest.
+  useEffect(() => {
+    if (!flowMode) return undefined
+    startFlow()
+    return stopFlow
+  }, [flowMode])
+  useEffect(() => {
+    const style = document.documentElement.style
+    style.setProperty('--flow-near', String(1 - (0.6 * flowFade) / 100))
+    style.setProperty('--flow-far', String(1 - (0.92 * flowFade) / 100))
+  }, [flowFade])
   // Ctrl + / - / 0 zoom the script text (the main process keeps them from zooming the window).
   useEffect(() => {
     if (!window.bijou || !window.bijou.onZoomKey) return undefined

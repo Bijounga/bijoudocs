@@ -6530,6 +6530,29 @@ body.is-resizing-panel .page-grip::after {
 :root[data-typing] .line-btns {
   visibility: hidden;
 }
+/* Flow mode (lib/flowMode.js): your line stays in the middle, the rest of the
+   script fades back while you write. --flow-near / --flow-far come from the
+   strength slider in the Theme tab. */
+:root[data-flow] .editor-wrap {
+  padding-bottom: 55vh; /* so the last lines can reach the middle too */
+}
+:root[data-flow] :is(.editor-wrap :is(.section-head, .section-chips, .checklist-panel, .line, .add-line-row, .add-section-btn), .cm-margin) {
+  transition: opacity 0.3s ease;
+}
+:root[data-flow-fade] :is(.editor-wrap :is(.section-head, .section-chips, .checklist-panel, .line, .add-line-row, .add-section-btn), .cm-margin) {
+  opacity: var(--flow-far, 0.31);
+}
+:root[data-flow-fade] .editor-wrap .line[data-flow-line='near'] {
+  opacity: var(--flow-near, 0.55);
+}
+:root[data-flow-fade] .editor-wrap .line[data-flow-line='here'] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-flow] :is(.editor-wrap :is(.section-head, .section-chips, .checklist-panel, .line, .add-line-row, .add-section-btn), .cm-margin) {
+    transition: none;
+  }
+}
 .line-btn {
   width: 22px;
   height: 22px;
