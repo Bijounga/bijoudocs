@@ -410,6 +410,10 @@ export const useStore = create(
     themeVariants: {},
     // How blurred each theme's background is, 0 to 100: { themeId: amount }.
     wallpaperBlur: {},
+    // Which themes have their picture drawn with the script's letters: { themeId: true },
+    // and whether it fills in as the script grows (else the script repeats to fill the window).
+    wallpaperLetters: {},
+    lettersFill: true,
     // Liquid Glass: how frosted the glass is, 0 (clear) to 100 (frosted).
     glassFrost: 60,
     // The variation last used in each theme family (themeFamilies.js), so clicking a family card goes back to it.
@@ -492,6 +496,8 @@ export const useStore = create(
         if (settings && typeof settings.commentsInMargin === 'boolean') s.commentsInMargin = settings.commentsInMargin
         if (settings && settings.themeVariants && typeof settings.themeVariants === 'object') s.themeVariants = settings.themeVariants
         if (settings && settings.wallpaperBlur && typeof settings.wallpaperBlur === 'object') s.wallpaperBlur = settings.wallpaperBlur
+        if (settings && settings.wallpaperLetters && typeof settings.wallpaperLetters === 'object') s.wallpaperLetters = settings.wallpaperLetters
+        if (settings && typeof settings.lettersFill === 'boolean') s.lettersFill = settings.lettersFill
         if (settings && typeof settings.glassFrost === 'number') s.glassFrost = settings.glassFrost
         if (settings && settings.themeFamilyPick && typeof settings.themeFamilyPick === 'object') s.themeFamilyPick = settings.themeFamilyPick
         if (settings && Array.isArray(settings.customThemes)) s.customThemes = settings.customThemes
@@ -708,6 +714,8 @@ export const useStore = create(
         commentsInMargin: s.commentsInMargin,
         themeVariants: s.themeVariants,
         wallpaperBlur: s.wallpaperBlur,
+        wallpaperLetters: s.wallpaperLetters,
+        lettersFill: s.lettersFill,
         glassFrost: s.glassFrost,
         themeFamilyPick: s.themeFamilyPick,
         customThemes: s.customThemes,
@@ -755,6 +763,18 @@ export const useStore = create(
     setWallpaperBlur(theme, v) {
       set((s) => {
         s.wallpaperBlur[theme] = Math.max(0, Math.min(100, Math.round(v)))
+      })
+      get().saveAppSettings()
+    },
+    toggleWallpaperLetters(theme) {
+      set((s) => {
+        s.wallpaperLetters[theme] = !s.wallpaperLetters[theme]
+      })
+      get().saveAppSettings()
+    },
+    toggleLettersFill() {
+      set((s) => {
+        s.lettersFill = !s.lettersFill
       })
       get().saveAppSettings()
     },

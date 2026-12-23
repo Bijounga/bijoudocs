@@ -336,6 +336,10 @@ export const CHANGELOG = {
   '0.5.94': [
     'New Background blur slider in the Theme tab, under the background pictures. Only the picture blurs, and each theme remembers its own amount',
     'The dark versions of Windows XP, Minecraft and Frutiger Aero now stretch their picture to fill the window like the other themes'
+  ],
+  '0.5.95': [
+    'New: a theme\'s background picture can be drawn with your script\'s own letters. Theme tab, under the background pictures: Draw with my script\'s letters',
+    'The picture fills in from the bottom as you write, and the part still to be written shows faintly. Untick Fill in as I write to cover the whole window right away'
   ]
 }
 

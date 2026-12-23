@@ -21,11 +21,10 @@ import SaveConflictBanner from './components/SaveConflictBanner.jsx'
 import { useGlobalKeydown } from './hooks/useGlobalKeydown.js'
 import { installGlobalDragSelectListeners } from './state/dragSelect.js'
 import { THEME_TOKENS } from './lib/themeTokens.js'
-import { activeVariant } from './lib/themeVariants.js'
-import { showWallpaper } from './lib/wallpaper.js'
+import { useWallpaper } from './hooks/useWallpaper.js'
 import { startRefraction, stopRefraction } from './lib/glassRefraction.js'
 import { startFlow, stopFlow } from './lib/flowMode.js'
-import { themeAttrs, baseThemeOf } from './lib/themeFamilies.js'
+import { themeAttrs } from './lib/themeFamilies.js'
 
 export default function App() {
   const loaded = useStore((s) => s.loaded)
@@ -37,11 +36,9 @@ export default function App() {
   const noteColor = useStore((s) => s.noteColor)
   const theme = useStore((s) => s.theme)
   const customThemes = useStore((s) => s.customThemes)
-  const themeVariants = useStore((s) => s.themeVariants)
   const glassFrost = useStore((s) => s.glassFrost)
   const editorPageContrast = useStore((s) => s.editorPageContrast)
   const minimalMode = useStore((s) => s.minimalMode)
-  const wallpaperBlur = useStore((s) => s.wallpaperBlur)
   const flowMode = useStore((s) => s.flowMode)
   const flowFade = useStore((s) => s.flowFade)
   const scripts = useStore((s) => s.scripts)
@@ -125,12 +122,7 @@ export default function App() {
     else stopRefraction()
   }, [theme, loaded])
 
-  // Themes with background variations (see themeVariants.js) read the chosen
-  // image from CSS variables; every other theme clears them.
-  const blur = wallpaperBlur[baseThemeOf(theme)] || 0
-  useEffect(() => {
-    showWallpaper(activeVariant(baseThemeOf(theme), themeVariants), blur)
-  }, [theme, themeVariants, blur])
+  useWallpaper()
 
   useEffect(() => {
     document.documentElement.setAttribute('data-editor-contrast', editorPageContrast ? 'on' : 'off')

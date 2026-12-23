@@ -75,6 +75,10 @@ export default function ThemeTab() {
   const setGlassFrost = useStore((s) => s.setGlassFrost)
   const wallpaperBlur = useStore((s) => s.wallpaperBlur)
   const setWallpaperBlur = useStore((s) => s.setWallpaperBlur)
+  const wallpaperLetters = useStore((s) => s.wallpaperLetters)
+  const toggleWallpaperLetters = useStore((s) => s.toggleWallpaperLetters)
+  const lettersFill = useStore((s) => s.lettersFill)
+  const toggleLettersFill = useStore((s) => s.toggleLettersFill)
   const flowFade = useStore((s) => s.flowFade)
   const setFlowFade = useStore((s) => s.setFlowFade)
   const editorPageContrast = useStore((s) => s.editorPageContrast)
@@ -171,6 +175,20 @@ export default function ThemeTab() {
                   aria-label={v.label}
                 />
               ))}
+            </div>
+          )}
+          {open && (activeVariant(baseThemeOf(theme), themeVariants) || {}).url && (
+            <div className="theme-letters">
+              <label className="theme-contrast-row" title="Draws this theme's background picture with the letters of the script you have open">
+                <input type="checkbox" checked={!!wallpaperLetters[baseThemeOf(theme)]} onChange={() => toggleWallpaperLetters(baseThemeOf(theme))} />
+                Draw with my script&rsquo;s letters
+              </label>
+              {wallpaperLetters[baseThemeOf(theme)] && (
+                <label className="theme-contrast-row" title="The picture fills in from the bottom as you write. Off: a short script repeats until the window is full">
+                  <input type="checkbox" checked={lettersFill} onChange={toggleLettersFill} />
+                  Fill in as I write
+                </label>
+              )}
             </div>
           )}
           {open && (activeVariant(baseThemeOf(theme), themeVariants) || {}).url && (
