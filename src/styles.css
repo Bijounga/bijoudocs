@@ -7029,6 +7029,117 @@ body.is-resizing-panel .page-grip::after {
   color: var(--ink-faint);
   margin: 18px 0 8px;
 }
+/* The video dial (Categories tab): VideoDial.jsx works out the shapes, this colors them. */
+button.dial-title {
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.dial-title svg {
+  transition: transform 0.12s;
+}
+.dial-title.folded svg {
+  transform: rotate(-90deg);
+}
+.dial {
+  margin-top: 14px;
+}
+.dial-face {
+  position: relative;
+  margin: 0 auto;
+}
+.dial-face svg {
+  display: block;
+  overflow: visible;
+}
+.dial-face svg.pointing {
+  cursor: pointer;
+}
+.dial-section {
+  fill: color-mix(in srgb, var(--ink) 17%, transparent);
+}
+.dial-section.done {
+  fill: var(--cyan);
+}
+.dial-lines {
+  fill: color-mix(in srgb, var(--ink) 52%, transparent);
+}
+.dial-tag {
+  stroke-width: 2;
+}
+.dial-tag.done {
+  opacity: 0.55;
+}
+.dial-tag.dim {
+  opacity: 0.12;
+}
+.dial-name {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  fill: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.dial-hand {
+  stroke: var(--danger);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.dial-over {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  pointer-events: none;
+}
+.dial-over-line {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.dial-middle {
+  position: absolute;
+  inset: 24%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  pointer-events: none;
+}
+.dial-time {
+  font-family: var(--mono);
+  font-size: calc(var(--dial) * 0.085);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.dial-small {
+  font-size: max(11px, calc(var(--dial) * 0.026));
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.dial-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: max(12px, calc(var(--dial) * 0.03));
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.dial-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
 .dict-word-list {
   max-height: 220px;
   overflow-y: auto;
@@ -9799,6 +9910,9 @@ body.is-resizing-panel .page-grip::after {
 .tp-close {
   margin-left: auto;
 }
+.tp-count-btn {
+  white-space: nowrap;
+}
 .tp-align-group {
   display: flex;
   gap: 2px;
@@ -9826,6 +9940,83 @@ body.is-resizing-panel .page-grip::after {
   color: var(--amber, #f2a65a);
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+/* The script, and the 3-2-1 over it (TeleprompterCountdown.jsx): --turn goes 0 to 1 every
+   second, --last goes 0 to 1 in the final one. */
+.tp-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tp-count {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  --reel: #f4f1ea;
+}
+.tp-count > *,
+.tp-count-reel > * {
+  position: absolute;
+  inset: 0;
+}
+.tp-count-shade {
+  background: #0a0b0e;
+  opacity: calc(0.74 * (1 - var(--last, 0)));
+}
+.tp-count-reel {
+  opacity: calc((1 - var(--last, 0)) * 4);
+}
+.tp-count-sweep {
+  background: conic-gradient(rgba(255, 255, 255, 0.09) calc(var(--turn, 0) * 360deg), transparent 0);
+}
+.tp-count-cross {
+  opacity: 0.4;
+  background:
+    linear-gradient(var(--reel), var(--reel)) center / 100% 2px no-repeat,
+    linear-gradient(var(--reel), var(--reel)) center / 2px 100% no-repeat;
+}
+/* From the middle out past the corners, pointing up until it turns. */
+.tp-count-reel > .tp-count-hand {
+  inset: auto auto 50% calc(50% - 2px);
+  width: 4px;
+  height: 150vmax;
+  background: var(--reel);
+  transform-origin: bottom;
+  transform: rotate(calc(var(--turn, 0) * 360deg));
+}
+.tp-count-reel > .tp-count-ring {
+  inset: 50% auto auto 50%;
+  width: min(66vh, 66vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--reel);
+  border-radius: 50%;
+}
+.tp-count-ring::after {
+  content: '';
+  position: absolute;
+  inset: 4.5%;
+  border: 3px solid var(--reel);
+  border-radius: 50%;
+}
+.tp-count-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: min(38vh, 38vw);
+  line-height: 1;
+  color: var(--reel);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-count-sweep,
+  .tp-count-hand {
+    display: none;
+  }
 }
 .teleprompter-body {
   flex: 1;

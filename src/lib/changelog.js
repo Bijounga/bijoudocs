@@ -340,6 +340,13 @@ export const CHANGELOG = {
   '0.5.95': [
     'New: a theme\'s background picture can be drawn with your script\'s own letters. Theme tab, under the background pictures: Draw with my script\'s letters',
     'The picture fills in from the bottom as you write, and the part still to be written shows faintly. Untick Fill in as I write to cover the whole window right away'
+  ],
+  '0.5.96': [
+    'New: Whole video, at the bottom of the Categories tab. Your script as a circle: the ring is your sections, the dots are your tagged lines (hollow until done), the bars are your lines, and the red hand is where you are. Point at anything to read it, click to go there',
+    'New: the teleprompter counts 3-2-1 before the text starts moving. Space or Escape calls it off, and the 3-2-1 button turns it off for good',
+    'The teleprompter remembers its text size, speed, width, alignment, font and notes after a restart',
+    'Jumping to a long section lands on its heading instead of in the middle of it',
+    'Jumping to a line folded under a subsection heading unfolds it'
   ]
 }
 

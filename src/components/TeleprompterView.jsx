@@ -5,6 +5,7 @@ import { stripHtmlToText, getInk } from '../lib/html.js'
 import LineText from './editor/LineText.jsx'
 import TagMenu from './editor/TagMenu.jsx'
 import NoteBox from './editor/NoteBox.jsx'
+import TeleprompterCountdown from './TeleprompterCountdown.jsx'
 
 // A reasonable starting point before the user ever asks for their full
 // system font list — common cross-platform/Windows fonts that are almost
@@ -25,6 +26,8 @@ export default function TeleprompterView({ script }) {
   const setFontSize = useStore((s) => s.setTeleprompterFontSize)
   const autoScroll = useStore((s) => s.teleprompterAutoScroll)
   const toggleAutoScroll = useStore((s) => s.toggleTeleprompterAutoScroll)
+  const countdown = useStore((s) => s.teleprompterCountdown)
+  const toggleCountdown = useStore((s) => s.toggleTeleprompterCountdown)
   const speed = useStore((s) => s.teleprompterSpeed)
   const setSpeed = useStore((s) => s.setTeleprompterSpeed)
   const showNotes = useStore((s) => s.teleprompterShowNotes)
@@ -44,6 +47,7 @@ export default function TeleprompterView({ script }) {
   const toggleSectionCollapsed = useStore((s) => s.toggleSectionCollapsed)
 
   const scrollRef = useRef(null)
+  const [counting, setCounting] = useState(false) // the 3-2-1 is on screen
   const [fontOptions, setFontOptions] = useState(FALLBACK_FONTS)
   const [allFontsLoaded, setAllFontsLoaded] = useState(false)
   const [fontError, setFontError] = useState(null)
@@ -69,6 +73,17 @@ export default function TeleprompterView({ script }) {
     }
   }
 
+  // Space, or the button: start (after the 3-2-1, if it's on), or stop, or call off a 3-2-1.
+  function startOrStop() {
+    if (counting) setCounting(false)
+    else if (countdown && !autoScroll) setCounting(true)
+    else toggleAutoScroll()
+  }
+
+  useEffect(() => {
+    if (!teleprompterOpen) setCounting(false)
+  }, [teleprompterOpen])
+
   useEffect(() => {
     if (!teleprompterOpen) return
     function onKeyDown(e) {
@@ -88,7 +103,8 @@ export default function TeleprompterView({ script }) {
           return
         }
         e.preventDefault()
-        closeTeleprompter()
+        if (counting) setCounting(false)
+        else closeTeleprompter()
         return
       }
       // Don't let Space/+/- fire their teleprompter-wide shortcuts while
@@ -98,7 +114,7 @@ export default function TeleprompterView({ script }) {
       if (editingField || openTagMenuFor) return
       if (e.key === ' ') {
         e.preventDefault()
-        toggleAutoScroll()
+        if (!e.repeat) startOrStop() // a long press is still one press
         return
       }
       if (e.key === '+' || e.key === '=') {
@@ -113,7 +129,8 @@ export default function TeleprompterView({ script }) {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [teleprompterOpen, fontSize, setFontSize, toggleAutoScroll, closeTeleprompter, openTagMenuFor, closeTagMenu])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teleprompterOpen, fontSize, setFontSize, toggleAutoScroll, closeTeleprompter, openTagMenuFor, closeTagMenu, counting, countdown, autoScroll])
 
   useEffect(() => {
     if (!autoScroll) return
@@ -147,8 +164,11 @@ export default function TeleprompterView({ script }) {
       <div className="teleprompter-controls">
         <button className="tp-btn" onClick={() => setFontSize(fontSize - 4)} title="Smaller text (-)">A&minus;</button>
         <button className="tp-btn" onClick={() => setFontSize(fontSize + 4)} title="Larger text (+)">A+</button>
-        <button className={'tp-btn' + (autoScroll ? ' active' : '')} onClick={toggleAutoScroll} title="Auto-scroll (Space)">
-          {autoScroll ? 'Pause' : 'Auto-scroll'}
+        <button className={'tp-btn' + (autoScroll || counting ? ' active' : '')} onClick={startOrStop} title="Auto-scroll (Space)">
+          {counting ? 'Cancel' : autoScroll ? 'Pause' : 'Auto-scroll'}
+        </button>
+        <button className={'tp-btn tp-count-btn' + (countdown ? ' active' : '')} onClick={toggleCountdown} title="Count down from 3 before the text starts moving">
+          3-2-1
         </button>
         <button className={'tp-btn' + (showNotes ? ' active' : '')} onClick={toggleShowNotes} title="Show each line's note, in small italics">
           Notes
@@ -184,7 +204,7 @@ export default function TeleprompterView({ script }) {
         </div>
         <select className="tp-font-select" value={font} onChange={(e) => setFont(e.target.value)} title="Teleprompter font">
           <option value="">Default</option>
-          {fontOptions.map((f) => (
+          {(font && !fontOptions.includes(font) ? [font, ...fontOptions] : fontOptions).map((f) => (
             <option key={f} value={f} style={{ fontFamily: f }}>
               {f}
             </option>
@@ -198,6 +218,17 @@ export default function TeleprompterView({ script }) {
         </button>
       </div>
       {fontError && <div className="tp-font-error">{fontError}</div>}
+      <div className="tp-stage">
+      {counting && (
+        <TeleprompterCountdown
+          onDone={() => {
+            setCounting(false)
+            toggleAutoScroll()
+          }}
+          onCancel={() => setCounting(false)}
+          onWheel={(e) => { scrollRef.current.scrollTop += e.deltaY }}
+        />
+      )}
       <div className="teleprompter-body" ref={scrollRef}>
         <div className="teleprompter-inner" style={{ fontSize, maxWidth: width, textAlign: align, fontFamily: font || undefined }}>
           <div className="tp-title">{script.title}</div>
@@ -297,6 +328,7 @@ export default function TeleprompterView({ script }) {
           })}
           <div className="tp-end">— End —</div>
         </div>
+      </div>
       </div>
     </div>
   )

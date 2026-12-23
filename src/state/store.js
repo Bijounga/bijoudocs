@@ -36,6 +36,7 @@ const findLine = (st, scriptId, sectionId, lineId) => {
 export const sameCategory = (a, b) =>
   a.label.trim().toLowerCase() === b.label.trim().toLowerCase() && String(a.color).toLowerCase() === String(b.color).toLowerCase()
 let savedFlashTimer = null
+let jumpTimer = null
 let updateStatusTimer = null
 let scratchSaveTimer = null
 // The script's notepad tabs inside a draft, created (with the first tab)
@@ -282,6 +283,8 @@ export const useStore = create(
     // Flow mode: your line stays in the middle and the others fade while you write; flowFade is how much, 0 to 100.
     flowMode: false,
     flowFade: 75,
+    // The video dial at the bottom of the Categories tab, unfolded or not.
+    dialOpen: true,
     // How wide the script's page is, in px at 100% (drag its edges to change it).
     pageWidth: 760,
     zoom: 1,
@@ -428,6 +431,7 @@ export const useStore = create(
     teleprompterOpen: false,
     teleprompterFontSize: 40,
     teleprompterAutoScroll: false,
+    teleprompterCountdown: true, // a 3-2-1 before the text starts moving
     teleprompterSpeed: 1,
     teleprompterShowNotes: false,
     teleprompterWidth: 1300,
@@ -492,6 +496,14 @@ export const useStore = create(
         if (settings && typeof settings.minimalMode === 'boolean') s.minimalMode = settings.minimalMode
         if (settings && typeof settings.flowMode === 'boolean') s.flowMode = settings.flowMode
         if (settings && typeof settings.flowFade === 'number') s.flowFade = settings.flowFade
+        if (settings && typeof settings.dialOpen === 'boolean') s.dialOpen = settings.dialOpen
+        if (settings && typeof settings.teleprompterCountdown === 'boolean') s.teleprompterCountdown = settings.teleprompterCountdown
+        if (settings && typeof settings.teleprompterShowNotes === 'boolean') s.teleprompterShowNotes = settings.teleprompterShowNotes
+        if (settings && settings.teleprompterFontSize >= 20 && settings.teleprompterFontSize <= 72) s.teleprompterFontSize = settings.teleprompterFontSize
+        if (settings && settings.teleprompterSpeed >= 0.25 && settings.teleprompterSpeed <= 3) s.teleprompterSpeed = settings.teleprompterSpeed
+        if (settings && settings.teleprompterWidth >= 500 && settings.teleprompterWidth <= 1800) s.teleprompterWidth = settings.teleprompterWidth
+        if (settings && ['left', 'center', 'right'].includes(settings.teleprompterAlign)) s.teleprompterAlign = settings.teleprompterAlign
+        if (settings && typeof settings.teleprompterFont === 'string') s.teleprompterFont = settings.teleprompterFont
         if (settings && typeof settings.pageWidth === 'number' && settings.pageWidth >= 480 && settings.pageWidth <= 2400) s.pageWidth = settings.pageWidth
         if (settings && typeof settings.commentsInMargin === 'boolean') s.commentsInMargin = settings.commentsInMargin
         if (settings && settings.themeVariants && typeof settings.themeVariants === 'object') s.themeVariants = settings.themeVariants
@@ -710,6 +722,14 @@ export const useStore = create(
         minimalMode: s.minimalMode,
         flowMode: s.flowMode,
         flowFade: s.flowFade,
+        dialOpen: s.dialOpen,
+        teleprompterCountdown: s.teleprompterCountdown,
+        teleprompterShowNotes: s.teleprompterShowNotes,
+        teleprompterFontSize: s.teleprompterFontSize,
+        teleprompterSpeed: s.teleprompterSpeed,
+        teleprompterWidth: s.teleprompterWidth,
+        teleprompterAlign: s.teleprompterAlign,
+        teleprompterFont: s.teleprompterFont,
         pageWidth: s.pageWidth,
         commentsInMargin: s.commentsInMargin,
         themeVariants: s.themeVariants,
@@ -1364,6 +1384,12 @@ export const useStore = create(
     setFlowFade(v) {
       set((s) => {
         s.flowFade = Math.max(0, Math.min(100, Math.round(v)))
+      })
+      get().saveAppSettings()
+    },
+    toggleDial() {
+      set((s) => {
+        s.dialOpen = !s.dialOpen
       })
       get().saveAppSettings()
     },
@@ -2375,14 +2401,7 @@ export const useStore = create(
         get().openSectionTab(scriptId, sectionId)
       } else {
         get().navigateTab(scriptId, 'all')
-        set((s) => {
-          s.jumpHighlightId = sectionId
-        })
-        setTimeout(() => {
-          set((s) => {
-            s.jumpHighlightId = null
-          })
-        }, 1200)
+        get().flashJump(sectionId, null)
       }
       set((s) => {
         s.sectionJumpOpen = false
@@ -2407,27 +2426,55 @@ export const useStore = create(
       if (sectionId && lineId) get().jumpToLine(scriptId, sectionId, lineId)
       else if (sectionId) get().jumpToSection(scriptId, sectionId, false)
     },
+    // The section or line just jumped to scrolls into view and lights up for a moment. One
+    // timer for all of them, so a quick second jump isn't cut short by the first one's.
+    flashJump(sectionId, lineKey) {
+      set((s) => {
+        s.jumpHighlightId = sectionId
+        s.jumpHighlightLineKey = lineKey
+      })
+      clearTimeout(jumpTimer)
+      jumpTimer = setTimeout(() => {
+        set((s) => {
+          s.jumpHighlightId = null
+          s.jumpHighlightLineKey = null
+        })
+      }, 1200)
+    },
+    // Show a section, or a line in it, from anywhere: whatever covers the page (the map, the
+    // outline, one category's lines) closes first. Side by side, both stay.
+    goTo(scriptId, sectionId, lineId) {
+      set((s) => {
+        if (!s.mapSplitOpen) s.mapViewOpen = false
+        if (!s.outlineSplitOpen) s.outlineViewOpen = false
+        s.filterCategory = null
+      })
+      if (lineId) get().jumpToLine(scriptId, sectionId, lineId)
+      else get().jumpToSection(scriptId, sectionId, false)
+    },
     jumpToLine(scriptId, sectionId, lineId) {
       set((s) => {
         const script = s.scripts.find((sc) => sc.id === scriptId)
         const sec = script && script.sections.find((se) => se.id === sectionId)
-        if (sec) sec.collapsed = false
+        if (!sec) return
+        sec.collapsed = false
+        // Folded under a small heading, it wouldn't be there to scroll to.
+        const at = sec.lines.findIndex((l) => l.id === lineId)
+        for (let i = at; i >= 0; i--) {
+          if (!sec.lines[i].sub) continue
+          if (i !== at) sec.lines[i].subCollapsed = false
+          break
+        }
       })
       const script = get().scripts.find((sc) => sc.id === scriptId)
       if (script && script.activeTabId !== 'all' && script.activeTabId !== sectionId) {
         get().navigateTab(scriptId, 'all')
       }
-      const key = sectionId + ':' + lineId
+      get().flashJump(null, sectionId + ':' + lineId)
       set((s) => {
-        s.jumpHighlightLineKey = key
         s.lineSearchOpen = false
         s.lineSearchQuery = ''
       })
-      setTimeout(() => {
-        set((s) => {
-          s.jumpHighlightLineKey = null
-        })
-      }, 1200)
     },
     // Scrolls straight to the script's resume-point line (see
     // toggleResumeLine) — a no-op if none is set, so the keybind/button
@@ -3151,36 +3198,48 @@ export const useStore = create(
       set((s) => {
         s.teleprompterFontSize = Math.max(20, Math.min(72, size))
       })
+      get().saveAppSettings()
     },
     toggleTeleprompterAutoScroll() {
       set((s) => {
         s.teleprompterAutoScroll = !s.teleprompterAutoScroll
       })
     },
+    toggleTeleprompterCountdown() {
+      set((s) => {
+        s.teleprompterCountdown = !s.teleprompterCountdown
+      })
+      get().saveAppSettings()
+    },
     setTeleprompterSpeed(speed) {
       set((s) => {
         s.teleprompterSpeed = Math.max(0.25, Math.min(3, speed))
       })
+      get().saveAppSettings()
     },
     toggleTeleprompterShowNotes() {
       set((s) => {
         s.teleprompterShowNotes = !s.teleprompterShowNotes
       })
+      get().saveAppSettings()
     },
     setTeleprompterWidth(width) {
       set((s) => {
         s.teleprompterWidth = Math.max(500, Math.min(1800, width))
       })
+      get().saveAppSettings()
     },
     setTeleprompterAlign(align) {
       set((s) => {
         s.teleprompterAlign = align
       })
+      get().saveAppSettings()
     },
     setTeleprompterFont(font) {
       set((s) => {
         s.teleprompterFont = font
       })
+      get().saveAppSettings()
     },
 
     // ---------- video map / story-beat board ----------

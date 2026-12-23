@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useStore, sameCategory } from '../../state/store.js'
 import Icon from '../icons.jsx'
+import VideoDial from './VideoDial.jsx'
 
 export default function CategoriesTab({ scriptId, script }) {
   const filterCategory = useStore((s) => s.filterCategory)
@@ -24,6 +25,7 @@ export default function CategoriesTab({ scriptId, script }) {
   const [draftName, setDraftName] = useState('')
   const [draftColor, setDraftColor] = useState('#7FA9F2')
   const [draftGlobal, setDraftGlobal] = useState(false)
+  const [pointed, setPointed] = useState(null) // the category under the mouse: the dial shows where it is
 
   function counts(c) {
     let count = 0
@@ -57,7 +59,12 @@ export default function CategoriesTab({ scriptId, script }) {
       {script.categories.map((c) => {
         const { count, done } = counts(c)
         return (
-          <div key={c.id} className={'cat-row' + (filterCategory === c.id ? ' active' : '')}>
+          <div
+            key={c.id}
+            className={'cat-row' + (filterCategory === c.id ? ' active' : '')}
+            onMouseEnter={() => setPointed(count ? c.id : null)}
+            onMouseLeave={() => setPointed(null)}
+          >
             <input
               type="color"
               className="cat-swatch"
@@ -158,6 +165,7 @@ export default function CategoriesTab({ scriptId, script }) {
           ))}
         </>
       )}
+      <VideoDial scriptId={scriptId} script={script} categoryId={pointed} />
     </>
   )
 }

@@ -59,9 +59,9 @@ function SectionBlock({ scriptId, sec, tcStart, tcEnd, categories, onSetFilter, 
   const dropIndicator = useDropIndicator()
 
   useEffect(() => {
-    if (flash && rootRef.current) {
-      rootRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    }
+    const el = rootRef.current
+    // Centering a section taller than the page would land in the middle of it, past its heading.
+    if (flash && el) el.scrollIntoView({ block: el.offsetHeight > window.innerHeight * 0.6 ? 'start' : 'center', behavior: 'smooth' })
   }, [flash])
 
   const label = formatTC(tcStart) + '–' + formatTC(tcEnd)
