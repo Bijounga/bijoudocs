@@ -12,8 +12,8 @@ export default function Topbar({ script }) {
   const pushUndo = useStore((s) => s.pushUndo)
   const savedFlash = useStore((s) => s.savedFlash)
   const savedFlashText = useStore((s) => s.savedFlashText)
-  const undoStack = useStore((s) => s.undoStack)
-  const redoStack = useStore((s) => s.redoStack)
+  const hasUndo = useStore((s) => s.undoStack.length > 0)
+  const hasRedo = useStore((s) => s.redoStack.length > 0)
   const undoScriptId = useStore((s) => s.undoScriptId)
   const undo = useStore((s) => s.undo)
   const redo = useStore((s) => s.redo)
@@ -45,8 +45,8 @@ export default function Topbar({ script }) {
   // The app name and version badge live in the title bar (TitleBar.jsx).
   if (!script) return <div className="topbar" />
 
-  const canUndo = undoScriptId === script.id && undoStack.length > 0
-  const canRedo = undoScriptId === script.id && redoStack.length > 0
+  const canUndo = undoScriptId === script.id && hasUndo
+  const canRedo = undoScriptId === script.id && hasRedo
   const { totalSeconds, totalWords } = scriptTotalStats(script)
 
   const due = dueDateInfo(script.dueDate)

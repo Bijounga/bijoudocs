@@ -109,7 +109,8 @@ export default function EditorMain({ scriptId, script }) {
         <SectionBlock
           scriptId={scriptId}
           sec={script.sections[singleIdx]}
-          tc={tcs[singleIdx]}
+          tcStart={tcs[singleIdx].start}
+          tcEnd={tcs[singleIdx].end}
           categories={script.categories}
           onSetFilter={setFilterCategory}
           mapOrder={mapOrder.get(script.sections[singleIdx].id)}
@@ -122,7 +123,8 @@ export default function EditorMain({ scriptId, script }) {
               <SectionBlock
                 scriptId={scriptId}
                 sec={sec}
-                tc={tcs[idx]}
+                tcStart={tcs[idx].start}
+                tcEnd={tcs[idx].end}
                 categories={script.categories}
                 onSetFilter={setFilterCategory}
                 mapOrder={mapOrder.get(sec.id)}

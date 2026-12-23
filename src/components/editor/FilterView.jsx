@@ -24,7 +24,8 @@ export default function FilterView({ scriptId, script, categoryId }) {
         </span>
         <button className="filter-back" onClick={clearFilter}>Back to script</button>
       </div>
-      <div className="filter-list">
+      {/* editor-wrap: on the same page as the script, with that theme's page and text colors */}
+      <div className="filter-list editor-wrap">
         {rows.length === 0 && <div className="filter-empty">No lines tagged {cat.label} yet.</div>}
         {rows.map((r) => (
           <div className="filter-row" key={r.sec + r.line.id}>

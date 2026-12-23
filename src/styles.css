@@ -5628,6 +5628,7 @@ textarea {
 .timeline-segment {
   flex: 1 1 0;
   min-width: 4px;
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5658,6 +5659,15 @@ textarea {
   color: var(--ink-faint);
   white-space: nowrap;
   padding: 0 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Too short to hold a readable name: just the bar (its name shows when you point at it). */
+@container (max-width: 44px) {
+  .timeline-segment-label {
+    display: none;
+  }
 }
 
 .shell {
@@ -6409,6 +6419,7 @@ body.is-resizing-panel .page-grip::after {
   opacity: 0.55;
 }
 .line-main {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 6px;
@@ -6482,11 +6493,42 @@ body.is-resizing-panel .page-grip::after {
   white-space: nowrap;
   cursor: pointer;
 }
-.line-btns {
+/* What a line already has (bookmark, comment, note, takes): always there, only as wide as needed. */
+.line-marks {
   display: flex;
   gap: 2px;
   flex: 0 0 auto;
   margin-top: 2px;
+}
+.line-marks:empty {
+  display: none;
+}
+/* The tools for the line you point at float over its top right corner, so the
+   text itself gets the whole width of the page. */
+.line-btns {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 5px);
+  z-index: 20;
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  animation: line-btns-in 0.1s 0.12s both;
+}
+@keyframes line-btns-in {
+  from {
+    opacity: 0;
+  }
+}
+.line-btns .line-btn {
+  opacity: 1;
+}
+:root[data-typing] .line-btns {
+  visibility: hidden;
 }
 .line-btn {
   width: 22px;
@@ -7007,6 +7049,7 @@ body.is-resizing-panel .page-grip::after {
   height: 18px;
   border-radius: 6px;
   border: none;
+  background: transparent;
   padding: 0;
   flex: 0 0 auto;
   cursor: pointer;
@@ -12293,8 +12336,9 @@ body.is-resizing-panel .page-grip::after {
 }
 .insp-tab-badge {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 3px;
+  /* beside the icon, however wide the panel is */
+  left: calc(50% + 3px);
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
@@ -12850,4 +12894,61 @@ html.pad-window #app {
 .editor-wrap .note-box textarea,
 .editor-wrap .note-preview {
   zoom: var(--ez, 1);
+}
+
+/* Checkboxes and color wells in the theme's own colors. The browser's are white
+   boxes with a pale frame, which glare in every dark theme. */
+.sec-list-done,
+.checklist-item input[type='checkbox'],
+.cp-item input[type='checkbox'],
+.filter-row .fr-check {
+  --check: var(--cyan);
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 14px;
+  height: 14px;
+  margin: 3px;
+  background: transparent;
+  border: 1.5px solid var(--ink-faint);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.checklist-item input[type='checkbox'] {
+  --check: var(--amber);
+}
+.sec-list-done:hover,
+.checklist-item input[type='checkbox']:hover,
+.cp-item input[type='checkbox']:hover,
+.filter-row .fr-check:hover {
+  border-color: var(--check);
+}
+.sec-list-done:checked,
+.checklist-item input[type='checkbox']:checked,
+.cp-item input[type='checkbox']:checked,
+.filter-row .fr-check:checked {
+  background: var(--check);
+  border-color: var(--check);
+}
+.sec-list-done:checked::after,
+.checklist-item input[type='checkbox']:checked::after,
+.cp-item input[type='checkbox']:checked::after,
+.filter-row .fr-check:checked::after {
+  content: '';
+  width: 4px;
+  height: 7px;
+  margin-top: -2px;
+  border: solid var(--panel);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+:is([data-theme='dos'], [data-theme='minecraft']) :is(.sec-list-done, .checklist-item input[type='checkbox'], .cp-item input[type='checkbox'], .fr-check) {
+  border-radius: 0;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: inherit;
 }

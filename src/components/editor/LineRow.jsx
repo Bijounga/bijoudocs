@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import { useStore } from '../../state/store.js'
 import { catInfo } from '../../lib/model.js'
 import { getInk } from '../../lib/html.js'
@@ -21,10 +21,16 @@ import { handleHorizontalNav, handleVerticalNav } from '../../lib/navigation.js'
 import { beginLineDragSelect } from '../../state/dragSelect.js'
 import { useDropIndicator } from '../../hooks/useDropIndicator.js'
 
-export default function LineRow({ scriptId, sectionId, line, index, siblingCount, categories, underSub, heldCount }) {
+const TOOLS_ZONE = 260 // px from the right edge of a line
+
+// Drawn again only when something about this one line changes (memo, and
+// selectors that answer "is it me?" instead of handing over the whole list) —
+// a long script has hundreds of these on the page while you type in one.
+function LineRow({ scriptId, sectionId, line, isFirst, isOnly, categories, underSub, heldCount }) {
+  const key = sectionId + ':' + line.id
   const pushUndo = useStore((s) => s.pushUndo)
   const commitLineText = useStore((s) => s.commitLineText)
-  const openTagMenuFor = useStore((s) => s.openTagMenuFor)
+  const menuOpen = useStore((s) => s.openTagMenuFor === key)
   const openTagMenu = useStore((s) => s.openTagMenu)
   const toggleLineNote = useStore((s) => s.toggleLineNote)
   const toggleLineDone = useStore((s) => s.toggleLineDone)
@@ -39,9 +45,8 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
   const outdentLine = useStore((s) => s.outdentLine)
   const reorderLine = useStore((s) => s.reorderLine)
   const moveCheckItemToLine = useStore((s) => s.moveCheckItemToLine)
-  const jumpHighlightLineKey = useStore((s) => s.jumpHighlightLineKey)
-  const selectedLines = useStore((s) => s.selectedLines)
-  const selectAnchor = useStore((s) => s.selectAnchor)
+  const flash = useStore((s) => s.jumpHighlightLineKey === key)
+  const selected = useStore((s) => s.selectedLines.includes(key))
   const extendLineSelection = useStore((s) => s.extendLineSelection)
   const rangeSelectLines = useStore((s) => s.rangeSelectLines)
   const toggleLineSelected = useStore((s) => s.toggleLineSelected)
@@ -50,23 +55,23 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
   const openContextMenu = useStore((s) => s.openContextMenu)
   const toggleLineBookmark = useStore((s) => s.toggleLineBookmark)
   const requestComment = useStore((s) => s.requestComment)
-  const resumeLineKey = useStore((s) => {
+  const isResumePoint = useStore((s) => {
     const script = s.scripts.find((sc) => sc.id === scriptId)
-    return script && script.resumeLineKey
+    return !!script && script.resumeLineKey === key
   })
-  const takesMenuFor = useStore((s) => s.takesMenuFor)
+  const takesOpen = useStore((s) => s.takesMenuFor === key)
   const openTakesMenu = useStore((s) => s.openTakesMenu)
-  const synonymMenuFor = useStore((s) => s.synonymMenuFor)
+  const synonymOpen = useStore((s) => s.synonymMenuFor === key)
   const openSynonymMenu = useStore((s) => s.openSynonymMenu)
   const runSpellCheck = useStore((s) => s.runSpellCheck)
   const keybinds = useStore((s) => s.keybinds)
 
-  const key = sectionId + ':' + line.id
   const cat = line.categoryId ? catInfo({ categories }, line.categoryId) : null
   const showCheck = !!cat
-  const menuOpen = openTagMenuFor === key
-  const takesOpen = takesMenuFor === key
-  const synonymOpen = synonymMenuFor === key
+  // The row's tools only exist while you point at its right end (where they float) or one of its
+  // menus is open, so reading and clicking in the text never brings them up.
+  const [pointed, setPointed] = useState(false)
+  const showTools = pointed || menuOpen || takesOpen || synonymOpen
   const hasComment = !!line.text && line.text.indexOf('data-cmt') >= 0
 
   function handleFindSynonyms() {
@@ -75,8 +80,6 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
     saveWordReplaceSelection(key, captured.range)
     openSynonymMenu(key, captured.word)
   }
-  const flash = jumpHighlightLineKey === key
-  const selected = selectedLines && selectedLines.includes(key)
 
   const rootRef = useRef(null)
   const dropIndicator = useDropIndicator()
@@ -162,13 +165,13 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
         focusLineEnd(key)
         return
       }
-      if (isEmpty && siblingCount > 1) {
+      if (isEmpty && !isOnly) {
         e.preventDefault()
         const focusKey = deleteEmptyLineBackspace(scriptId, sectionId, line.id)
         if (focusKey) focusLineEnd(focusKey)
         return
       }
-      if (!isEmpty && index > 0 && caretAtStart(el)) {
+      if (!isEmpty && !isFirst && caretAtStart(el)) {
         e.preventDefault()
         const result = mergeLineIntoPrevious(scriptId, sectionId, line.id, el.innerHTML)
         if (result) focusLineAtOffset(result.key, result.offset)
@@ -180,7 +183,7 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
   function handleMouseDown(e) {
     if (e.shiftKey && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
-      rangeSelectLines(scriptId, selectAnchor || key, key)
+      rangeSelectLines(scriptId, useStore.getState().selectAnchor || key, key)
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur()
       return
     }
@@ -190,7 +193,7 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur()
       return
     }
-    if (selectedLines.length) {
+    if (useStore.getState().selectedLines.length) {
       clearLineSelection()
     } else {
       setSelectAnchor(null)
@@ -214,12 +217,16 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
         (selected ? ' selected' : '') +
         (line.sub ? ' sub-head' : '') +
         (underSub ? ' in-sub' : '') +
-        (resumeLineKey === key ? ' resume-point' : '') +
+        (isResumePoint ? ' resume-point' : '') +
         (dropIndicator.edge ? ' drop-indicator-' + dropIndicator.edge : '')
       }
       style={style}
       data-parent-sec={sectionId}
       data-line-id={line.id}
+      onMouseMove={(e) => {
+        if (!pointed && e.clientX > e.currentTarget.getBoundingClientRect().right - TOOLS_ZONE) setPointed(true)
+      }}
+      onMouseLeave={() => setPointed(false)}
       onContextMenu={(e) => {
         e.preventDefault()
         // Captured right here, synchronously, rather than lazily when
@@ -336,7 +343,30 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
             <Icon name={line.done ? 'check' : 'x'} size={12} />
           </button>
         )}
-        <div className="line-btns">
+        {/* What the line has (bookmark, comment, note, other takes) always shows, and takes only the room it needs. */}
+        <div className="line-marks">
+          {line.bookmarked && (
+            <button className="line-btn has-bookmark" onClick={() => toggleLineBookmark(scriptId, sectionId, line.id)} title="Remove bookmark">
+              <Icon name="bookmark" filled />
+            </button>
+          )}
+          {hasComment && (
+            <button className="line-btn has-comment" onMouseDown={(e) => e.preventDefault()} onClick={() => requestComment(key)} title={'Comment on this line — or on the text you have selected (' + keybinds.addComment + ')'}>
+              <Icon name="comment" />
+            </button>
+          )}
+          {line.note && (
+            <button className="line-btn note-trigger has-note" onClick={() => toggleLineNote(scriptId, sectionId, line.id)} title="Note">
+              <Icon name="note" />
+            </button>
+          )}
+          {line.takes.length > 0 && (
+            <button className="line-btn has-takes" onClick={() => openTakesMenu(key)} title={line.takes.length + ' other take(s) — click to view'}>
+              <Icon name="layers" />
+            </button>
+          )}
+        </div>
+        {showTools && <div className="line-btns">
           <button
             className={'line-btn' + (line.bookmarked ? ' has-bookmark' : '')}
             onClick={() => toggleLineBookmark(scriptId, sectionId, line.id)}
@@ -375,15 +405,10 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
           >
             <Icon name="note" />
           </button>
-          {line.takes.length > 0 && (
-            <button className="line-btn has-takes" onClick={() => openTakesMenu(key)} title={line.takes.length + ' other take(s) — click to view'}>
-              <Icon name="layers" />
-            </button>
-          )}
           <button className="line-btn del-btn" onClick={() => deleteLine(scriptId, sectionId, line.id)} title="Delete line">
             <Icon name="trash" />
           </button>
-        </div>
+        </div>}
       </div>
       {menuOpen && <TagMenu scriptId={scriptId} sectionId={sectionId} line={line} categories={categories} />}
       {takesOpen && <TakesMenu scriptId={scriptId} sectionId={sectionId} line={line} />}
@@ -402,3 +427,5 @@ export default function LineRow({ scriptId, sectionId, line, index, siblingCount
     </div>
   )
 }
+
+export default memo(LineRow)

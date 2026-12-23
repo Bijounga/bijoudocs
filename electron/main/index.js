@@ -112,6 +112,40 @@ function createWindow() {
   })
 
   win.on('ready-to-show', () => win.show())
+  // Closing waits for the renderer to save what is still unsaved (the word being typed, a save
+  // that hasn't started yet) and for the files to be written. If that fails, it asks first.
+  let readyToClose = false
+  let closing = false
+  win.on('close', (e) => {
+    if (readyToClose || win.webContents.isCrashed()) return
+    e.preventDefault()
+    if (closing) return
+    closing = true
+    finishSaving(win)
+      .then(async (ok) => {
+        if (win.isDestroyed()) return
+        if (!ok) {
+          const { response } = await dialog.showMessageBox(win, {
+            type: 'warning',
+            message: 'Your last changes could not be saved',
+            detail: 'The scripts folder may be disconnected (' + fileStore.getDocsDir() + '). If you close now, what you wrote since the last save is lost.',
+            buttons: ['Keep BijouDocs open', 'Close anyway'],
+            defaultId: 0,
+            cancelId: 0
+          })
+          if (response === 0) {
+            quitting = false
+            return
+          }
+        }
+        readyToClose = true
+        if (quitting) app.quit()
+        else win.close()
+      })
+      .finally(() => {
+        closing = false
+      })
+  })
   // Ctrl + / Ctrl - / Ctrl 0 would zoom the WHOLE window (every panel, tooltip and menu), which
   // leaves the layout in a mess and stays that way between launches. They zoom the script text
   // instead (the % in the top bar), and the window itself stays at 100%.
@@ -150,6 +184,33 @@ function createWindow() {
   return win
 }
 
+// Quitting (the update installer, the Mac menu) closes the window too; once the save is done it has to quit, not just close.
+let quitting = false
+app.on('before-quit', () => {
+  quitting = true
+})
+
+// Asks the renderer to save, then waits for the files. Resolves to false if a save failed. A renderer that doesn't answer
+// (it never finished loading, or it hangs) must not keep the window open forever.
+async function finishSaving(win) {
+  const ok = await new Promise((resolve) => {
+    const answer = (e, saved) => {
+      if (e.sender !== win.webContents) return
+      done(saved !== false)
+    }
+    const timer = setTimeout(() => done(true), 5000)
+    const done = (v) => {
+      clearTimeout(timer)
+      ipcMain.removeListener('app:finishedSaving', answer)
+      resolve(v)
+    }
+    ipcMain.on('app:finishedSaving', answer)
+    win.webContents.send('app:finishSaving')
+  })
+  const written = await Promise.race([fileStore.savesFinished(), new Promise((r) => setTimeout(() => r(false), 8000))])
+  return ok && written
+}
+
 // Loads the app's page into a window; `hash` picks what that page shows (the notepad window uses '#notepad').
 function loadRenderer(win, hash) {
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
@@ -164,22 +225,18 @@ function registerIpc(win) {
     return fileStore.loadAllScripts()
   })
 
-  ipcMain.handle('scripts:save', (_e, script, expectedUpdatedAt, opts) => {
-    const result = fileStore.saveScript(script, expectedUpdatedAt, opts)
-    scriptWatcher.noteSelfWrite(script.id, result.updatedAt)
-    return result
-  })
+  ipcMain.handle('scripts:save', (_e, script, expectedUpdatedAt, opts) => fileStore.saveScript(script, expectedUpdatedAt, opts))
 
-  ipcMain.handle('scripts:delete', (_e, id) => {
+  ipcMain.handle('scripts:delete', async (_e, id) => {
+    await fileStore.savesFinished(id) // a save still being written would bring the file back
     fileStore.deleteScript(id)
     return true
   })
 
   ipcMain.handle('scripts:saveHistory', (_e, id) => fileStore.listSaveHistory(id))
-  ipcMain.handle('scripts:restoreFromHistory', (_e, id, file) => {
-    const restored = fileStore.restoreFromHistory(id, file)
-    scriptWatcher.noteSelfWrite(id, restored.updatedAt)
-    return restored
+  ipcMain.handle('scripts:restoreFromHistory', async (_e, id, file) => {
+    await fileStore.savesFinished(id)
+    return fileStore.restoreFromHistory(id, file)
   })
 
   // Tells Chromium's real spellchecker to stop flagging this word (the

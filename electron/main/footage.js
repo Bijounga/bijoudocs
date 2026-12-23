@@ -276,7 +276,7 @@ export function watchFootage(win, docsDir) {
     try {
       fs.watch(projectsDir, { recursive: true }, (_ev, file) => {
         if (file && /(^|[\\/])(sections[\\/][^\\/]+|project)\.json$/.test(file)) changed()
-      })
+      }).on('error', () => {}) // the folder went away: no live updates from it, nothing else
     } catch {}
   }
 }

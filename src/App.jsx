@@ -63,6 +63,7 @@ export default function App() {
   const synonymMenuFor = useStore((s) => s.synonymMenuFor)
   const closeSynonymMenu = useStore((s) => s.closeSynonymMenu)
   const setUpdateStatus = useStore((s) => s.setUpdateStatus)
+  const finishSaving = useStore((s) => s.finishSaving)
 
   useGlobalKeydown()
 
@@ -73,6 +74,17 @@ export default function App() {
   useEffect(() => {
     if (window.bijou.onUpdateStatus) window.bijou.onUpdateStatus(setUpdateStatus)
   }, [setUpdateStatus])
+
+  // Closing the window waits until this answers (electron/main/index.js).
+  useEffect(() => {
+    if (!window.bijou.onFinishSaving) return undefined
+    return window.bijou.onFinishSaving(() => {
+      finishSaving().then(
+        (ok) => window.bijou.finishedSaving(ok),
+        () => window.bijou.finishedSaving(false)
+      )
+    })
+  }, [finishSaving])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--note-color', noteColor)
@@ -185,6 +197,24 @@ export default function App() {
   }, [])
 
   useEffect(() => installGlobalDragSelectListeners(), [])
+
+  // While you type, the line tools under a resting mouse stay out of the way; moving the mouse brings them back.
+  useEffect(() => {
+    const root = document.documentElement
+    const typing = (e) => {
+      if (e.target.closest && e.target.closest('.line-text')) root.setAttribute('data-typing', '')
+    }
+    // The browser also reports a "move" when the page shifts under a still mouse, with no distance.
+    const moved = (e) => {
+      if (e.movementX || e.movementY) root.removeAttribute('data-typing')
+    }
+    document.addEventListener('input', typing)
+    document.addEventListener('mousemove', moved)
+    return () => {
+      document.removeEventListener('input', typing)
+      document.removeEventListener('mousemove', moved)
+    }
+  }, [])
 
   useEffect(() => {
     if (!selectedLines.length) return

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../state/store.js'
 import Icon from '../icons.jsx'
 import LineRow from './LineRow.jsx'
@@ -31,7 +31,8 @@ function focusWhenMounted(key, tries = 40) {
   else if (tries > 0) setTimeout(() => focusWhenMounted(key, tries - 1), 30)
 }
 
-export default function SectionBlock({ scriptId, sec, tc, categories, onSetFilter, mapOrder }) {
+// tcStart/tcEnd: this section's place in the runtime, in seconds (plain numbers, so typing in one section doesn't redraw the ones before it).
+function SectionBlock({ scriptId, sec, tcStart, tcEnd, categories, onSetFilter, mapOrder }) {
   const toggleSectionCollapsed = useStore((s) => s.toggleSectionCollapsed)
   const deleteSection = useStore((s) => s.deleteSection)
   const addLine = useStore((s) => s.addLine)
@@ -43,8 +44,8 @@ export default function SectionBlock({ scriptId, sec, tc, categories, onSetFilte
   const pushUndo = useStore((s) => s.pushUndo)
   const toggleSectionChecklistOpen = useStore((s) => s.toggleSectionChecklistOpen)
   const openSectionTab = useStore((s) => s.openSectionTab)
-  const jumpHighlightId = useStore((s) => s.jumpHighlightId)
-  const selectedSections = useStore((s) => s.selectedSections)
+  const flash = useStore((s) => s.jumpHighlightId === sec.id)
+  const selected = useStore((s) => s.selectedSections.includes(sec.id))
   const toggleSectionSelected = useStore((s) => s.toggleSectionSelected)
   const reorderSection = useStore((s) => s.reorderSection)
   const moveCheckItemToSectionEnd = useStore((s) => s.moveCheckItemToSectionEnd)
@@ -54,7 +55,6 @@ export default function SectionBlock({ scriptId, sec, tc, categories, onSetFilte
   const toggleSectionDone = useStore((s) => s.toggleSectionDone)
 
   const rootRef = useRef(null)
-  const flash = jumpHighlightId === sec.id
   const [checklistDragOver, setChecklistDragOver] = useState(false)
   const dropIndicator = useDropIndicator()
 
@@ -64,11 +64,10 @@ export default function SectionBlock({ scriptId, sec, tc, categories, onSetFilte
     }
   }, [flash])
 
-  const label = formatTC(tc.start) + '–' + formatTC(tc.end)
+  const label = formatTC(tcStart) + '–' + formatTC(tcEnd)
   const allStruck = sec.lines.length > 0 && sec.lines.every((l) => l.struck)
-  const selected = selectedSections && selectedSections.includes(sec.id)
-  const stats = sectionCategoryStats(categories, sec)
-  const subState = subsectionState(sec)
+  const stats = useMemo(() => sectionCategoryStats(categories, sec), [categories, sec])
+  const subState = useMemo(() => subsectionState(sec), [sec])
   const headStyle = sec.titleColor ? { color: sec.titleColor } : undefined
   const headingKey = 'heading:' + sec.id
 
@@ -281,8 +280,8 @@ export default function SectionBlock({ scriptId, sec, tc, categories, onSetFilte
                 scriptId={scriptId}
                 sectionId={sec.id}
                 line={line}
-                index={idx}
-                siblingCount={sec.lines.length}
+                isFirst={idx === 0}
+                isOnly={sec.lines.length === 1}
                 categories={categories}
                 underSub={subState.under.has(line.id)}
                 heldCount={subState.counts[line.id]}
@@ -309,3 +308,5 @@ export default function SectionBlock({ scriptId, sec, tc, categories, onSetFilte
     </div>
   )
 }
+
+export default memo(SectionBlock)

@@ -318,6 +318,16 @@ export const CHANGELOG = {
   ],
   '0.5.91': [
     "Ctrl+R no longer reloads the app and resets what's on screen (easy to hit by accident next to Ctrl+E and Ctrl+T). Ctrl+Shift+R and F5 still reload"
+  ],
+  '0.5.92': [
+    'Typing is about three times faster in long scripts, and zooming, undo and unfolding sections are smoother',
+    'The mind map opens sooner: the cards in view come first, then the rest',
+    'Fixed the last word being lost if you typed it and closed the app right away. If a save fails while closing, the app now asks before it closes',
+    'Your writing is now also saved about a second after you stop typing',
+    'If the scripts folder goes away while the app is open (a synced drive disconnecting), the app keeps running and picks it up again when it is back',
+    'Text uses the full width of the page. The buttons for a line now float in when you point at its right end, and hide while you type',
+    'Ctrl+Z no longer spends presses on steps where nothing changed',
+    'Section names on the timeline no longer overlap, checkboxes and color swatches fit dark themes, and the list of tagged lines sits on the page instead of the wallpaper'
   ]
 }
 

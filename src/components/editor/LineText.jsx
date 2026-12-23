@@ -91,9 +91,18 @@ export default function LineText({ dataKey, value, placeholder, onCommit, onUndo
     if (startsStep && onUndoPoint) onUndoPoint(ref.current.innerHTML)
     lastEdit.current = { at: now, kind, data, html: last.html }
   }
+  const idleTimer = useRef(0)
   function handleInput() {
     lastEdit.current.html = ref.current.innerHTML
+    // Stop typing for a moment and the line is saved, without having to leave it.
+    clearTimeout(idleTimer.current)
+    idleTimer.current = setTimeout(() => {
+      if (ref.current && document.activeElement === ref.current) onCommitRef.current(ref.current.innerHTML)
+    }, 900)
   }
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+  useEffect(() => () => clearTimeout(idleTimer.current), [])
 
   // Native listener on purpose: React's onBeforeInput is a polyfill with no inputType.
   useEffect(() => {

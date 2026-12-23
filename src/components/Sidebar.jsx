@@ -1,10 +1,10 @@
-import React, { useState } from 'react'
+import React, { memo, useState } from 'react'
 import { useStore } from '../state/store.js'
 import Icon from './icons.jsx'
 import { formatRelative, dueDateInfo } from '../lib/timecode.js'
 
-function ScriptRow({ s }) {
-  const currentScriptId = useStore((st) => st.currentScriptId)
+const ScriptRow = memo(function ScriptRow({ s }) {
+  const isOpen = useStore((st) => st.currentScriptId === s.id)
   const openScript = useStore((st) => st.openScript)
   const togglePin = useStore((st) => st.togglePin)
   const toggleArchive = useStore((st) => st.toggleArchive)
@@ -15,7 +15,7 @@ function ScriptRow({ s }) {
   const due = s.archived ? null : dueDateInfo(s.dueDate)
   return (
     <div
-      className={'script-item' + (s.id === currentScriptId ? ' active' : '') + (s.archived ? ' archived' : '')}
+      className={'script-item' + (isOpen ? ' active' : '') + (s.archived ? ' archived' : '')}
       onClick={() => openScript(s.id)}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -74,9 +74,9 @@ function ScriptRow({ s }) {
       </div>
     </div>
   )
-}
+})
 
-export default function Sidebar() {
+function Sidebar() {
   const scripts = useStore((s) => s.scripts)
   const librarySearch = useStore((s) => s.librarySearch)
   const setLibrarySearch = useStore((s) => s.setLibrarySearch)
@@ -141,3 +141,5 @@ export default function Sidebar() {
     </div>
   )
 }
+
+export default memo(Sidebar)

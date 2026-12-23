@@ -26,6 +26,15 @@ const MAX_UNDO = 200 // typing adds a step per word, so this is roomier than it 
 // while any unarchived script exists.
 const byLandingOrder = (a, b) => (a.archived ? 1 : 0) - (b.archived ? 1 : 0) || b.updatedAt - a.updatedAt
 const saveTimers = {}
+const measuredSizes = [] // map cards measured but not stored yet, see syncMapNodeMeasuredSize
+const findLine = (st, scriptId, sectionId, lineId) => {
+  const script = st.scripts.find((sc) => sc.id === scriptId)
+  const sec = script && script.sections.find((se) => se.id === sectionId)
+  return sec ? sec.lines.find((l) => l.id === lineId) : null
+}
+// Two shared categories that look the same to you: same name (whatever the case), same color.
+export const sameCategory = (a, b) =>
+  a.label.trim().toLowerCase() === b.label.trim().toLowerCase() && String(a.color).toLowerCase() === String(b.color).toLowerCase()
 let savedFlashTimer = null
 let updateStatusTimer = null
 let scratchSaveTimer = null
@@ -225,16 +234,23 @@ function cleanSectionCopy(sec) {
   return c
 }
 
+// What undo goes back to. The store's state is never changed in place (immer
+// makes a new object for whatever changed and freezes it), so a snapshot just
+// points at the parts as they are now instead of copying them. Copying meant
+// the whole script and mind map again for every word typed. Always pass the
+// script from get(), never a draft from inside set().
 function snapshotScript(script) {
   return {
     title: script.title,
-    comments: JSON.parse(JSON.stringify(script.comments || [])),
-    sections: JSON.parse(JSON.stringify(script.sections)),
-    categories: JSON.parse(JSON.stringify(script.categories)),
-    pinnedSectionIds: JSON.parse(JSON.stringify(script.pinnedSectionIds)),
-    mapLayout: JSON.parse(JSON.stringify(script.mapLayout))
+    comments: script.comments || NO_COMMENTS,
+    sections: script.sections,
+    categories: script.categories,
+    pinnedSectionIds: script.pinnedSectionIds,
+    mapLayout: script.mapLayout
   }
 }
+const NO_COMMENTS = Object.freeze([])
+const sameSnapshot = (a, b) => !!a && !!b && Object.keys(b).every((k) => a[k] === b[k])
 
 export const useStore = create(
   immer((set, get) => ({
@@ -946,8 +962,34 @@ export const useStore = create(
       })
       clearTimeout(saveTimers[id])
       saveTimers[id] = setTimeout(() => {
+        delete saveTimers[id]
         get().performSave(id, { flash, text })
       }, delay)
+    },
+    // The window is closing: what is still being typed goes into the script, and every save
+    // that hasn't started yet runs now. Answers whether all of it worked.
+    async finishSaving() {
+      const el = document.activeElement
+      const lineKey = el && el.dataset && el.dataset.lineKey
+      if (lineKey && get().currentScriptId) {
+        const [secId, lineId] = lineKey.split(':')
+        get().commitLineText(get().currentScriptId, secId, lineId, el.innerHTML)
+      } else if (el && el !== document.body) {
+        // Notes, titles and headings store their text when they lose focus. A window that isn't in front
+        // doesn't always send that event, so send it.
+        el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      }
+      get().flushScratchpad()
+      const ids = new Set(Object.keys(saveTimers))
+      if (get().saveStatus === 'error' && get().currentScriptId) ids.add(get().currentScriptId) // the last try failed: try again
+      const results = await Promise.all(
+        [...ids].map((id) => {
+          clearTimeout(saveTimers[id])
+          delete saveTimers[id]
+          return get().performSave(id, { flash: false })
+        })
+      )
+      return results.every((r) => r !== false)
     },
     // Shared by the debounced path above and forceSave below — the only
     // difference is forceSave skips the debounce timer and always writes a
@@ -966,11 +1008,13 @@ export const useStore = create(
           s.lastSavedAt = Date.now()
         })
         if (flash) get().flashSaved(text)
+        return true
       } catch (err) {
         console.error('BijouDocs: save failed', err)
         set((s) => {
           s.saveStatus = 'error'
         })
+        return false
       }
     },
     // The "force save" button — writes right now instead of waiting out the
@@ -979,6 +1023,7 @@ export const useStore = create(
     // something risky (not just a reassurance click).
     forceSave(id) {
       clearTimeout(saveTimers[id])
+      delete saveTimers[id]
       return get().performSave(id, { flash: true, text: 'Saved', forceSnapshot: true })
     },
     // A script's file changed on disk from outside this app instance —
@@ -1073,13 +1118,17 @@ export const useStore = create(
     pushUndo(scriptId) {
       const script = get().scripts.find((s) => s.id === scriptId)
       if (!script) return
+      const snap = snapshotScript(script)
+      const { undoScriptId, undoStack, redoStack } = get()
+      // Nothing changed since the last step (you only clicked into another line): no second, empty step.
+      if (undoScriptId === scriptId && !redoStack.length && sameSnapshot(undoStack[undoStack.length - 1], snap)) return
       set((s) => {
         if (s.undoScriptId !== scriptId) {
           s.undoStack = []
           s.redoStack = []
           s.undoScriptId = scriptId
         }
-        s.undoStack.push(snapshotScript(script))
+        s.undoStack.push(snap)
         if (s.undoStack.length > MAX_UNDO) s.undoStack.shift()
         s.redoStack = []
       })
@@ -1090,10 +1139,22 @@ export const useStore = create(
       if (!undoScriptId || !undoStack.length) return
       const script = get().scripts.find((s) => s.id === undoScriptId)
       if (!script) return
+      // A step that looks exactly like now (left by clicking into a line without
+      // changing it) is passed over, so every Ctrl+Z takes something back.
+      const now = snapshotScript(script)
+      let at = undoStack.length - 1
+      while (at >= 0 && sameSnapshot(undoStack[at], now)) at--
+      if (at < 0) {
+        set((s) => {
+          s.undoStack = []
+        })
+        return
+      }
       set((s) => {
         const idx = s.scripts.findIndex((sc) => sc.id === undoScriptId)
-        s.redoStack.push(snapshotScript(s.scripts[idx]))
-        const snap = s.undoStack.pop()
+        s.redoStack.push(now)
+        const snap = undoStack[at]
+        s.undoStack.length = at
         s.scripts[idx].title = snap.title
         s.scripts[idx].sections = snap.sections
         s.scripts[idx].categories = snap.categories
@@ -1113,8 +1174,9 @@ export const useStore = create(
       if (!script) return
       set((s) => {
         const idx = s.scripts.findIndex((sc) => sc.id === undoScriptId)
-        s.undoStack.push(snapshotScript(s.scripts[idx]))
-        const snap = s.redoStack.pop()
+        s.undoStack.push(snapshotScript(script))
+        const snap = redoStack[redoStack.length - 1]
+        s.redoStack.pop()
         s.scripts[idx].title = snap.title
         s.scripts[idx].sections = snap.sections
         s.scripts[idx].categories = snap.categories
@@ -1528,11 +1590,14 @@ export const useStore = create(
 
     // Commits sanitized HTML from the contentEditable on blur.
     commitLineText(scriptId, sectionId, lineId, html) {
+      const text = sanitizeHtml(html)
+      const now = findLine(get(), scriptId, sectionId, lineId)
+      if (!now || now.text === text) return // clicked in and out again: nothing to save
       set((s) => {
         const script = s.scripts.find((sc) => sc.id === scriptId)
         const sec = script && script.sections.find((se) => se.id === sectionId)
         const line = sec && sec.lines.find((l) => l.id === lineId)
-        if (line) line.text = sanitizeHtml(html)
+        if (line) line.text = text
         if (script) script.updatedAt = Date.now()
       })
       get().scheduleSave(scriptId)
@@ -1947,6 +2012,13 @@ export const useStore = create(
         const script = s.scripts.find((sc) => sc.id === scriptId)
         const cat = script && script.categories.find((c) => c.id === categoryId)
         if (!cat || cat.globalId) return
+        // Already shared under the same name and color: use that one instead of adding a twin.
+        const twin = s.globalCategories.find((g) => sameCategory(g, cat) && (g.spoken !== false) === (cat.spoken !== false) && !!g.teleprompterNote === !!cat.teleprompterNote && !script.categories.some((c) => c.globalId === g.id))
+        if (twin) {
+          cat.globalId = twin.id
+          script.updatedAt = Date.now()
+          return
+        }
         const globalId = uid()
         cat.globalId = globalId
         s.globalCategories.push({
@@ -3527,14 +3599,25 @@ export const useStore = create(
     // node.manualWidth/manualHeight as a CSS min-width/min-height floor,
     // so what gets measured here can never be smaller than that floor
     // in the first place.
+    // Opening the map measures every card in the same moment, so the sizes are
+    // collected and stored together: one update instead of hundreds.
     syncMapNodeMeasuredSize(scriptId, nodeId, width, height) {
+      if (!measuredSizes.length) queueMicrotask(() => get().storeMeasuredSizes())
+      measuredSizes.push({ scriptId, nodeId, width, height })
+    },
+    storeMeasuredSizes() {
+      const changed = measuredSizes.splice(0).filter((m) => {
+        const script = get().scripts.find((sc) => sc.id === m.scriptId)
+        const node = script && script.mapLayout.nodes[m.nodeId]
+        return node && (node.width !== m.width || node.height !== m.height)
+      })
+      if (!changed.length) return
       set((s) => {
-        const script = s.scripts.find((sc) => sc.id === scriptId)
-        const node = script && script.mapLayout.nodes[nodeId]
-        if (node) {
-          node.width = width
-          node.height = height
-        }
+        changed.forEach((m) => {
+          const node = s.scripts.find((sc) => sc.id === m.scriptId).mapLayout.nodes[m.nodeId]
+          node.width = m.width
+          node.height = m.height
+        })
       })
     },
     toggleIdeaNodeTitleBold(scriptId, nodeId) {

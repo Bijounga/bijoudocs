@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useStore } from '../../state/store.js'
+import { useStore, sameCategory } from '../../state/store.js'
 import Icon from '../icons.jsx'
 
 export default function CategoriesTab({ scriptId, script }) {
@@ -44,7 +44,13 @@ export default function CategoriesTab({ scriptId, script }) {
     setDraftGlobal(false)
   }
 
-  const unusedGlobals = globalCategories.filter((g) => !script.categories.some((c) => c.globalId === g.id))
+  // Shared categories to offer: not the ones already here, nor another one with the same name
+  // and color as one here or one already offered (nothing is deleted, twins just aren't listed).
+  const unusedGlobals = []
+  globalCategories.forEach((g) => {
+    if (script.categories.some((c) => c.globalId === g.id || sameCategory(c, g))) return
+    if (!unusedGlobals.some((o) => sameCategory(o, g))) unusedGlobals.push(g)
+  })
 
   return (
     <>

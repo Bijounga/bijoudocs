@@ -151,19 +151,16 @@ const MAX_SNAPSHOTS = 40 // ~3+ hours of history at the interval above, per scri
 // throttle, purely so a bad save can always be undone from outside the
 // app's own in-memory state, the same way a conflict backup already can be
 // — see saveScript below, which is the only caller.
-function maybeWriteSnapshot(id, contents) {
+async function maybeWriteSnapshot(id, contents) {
   const dir = ensureDir()
   const prefix = id + '.snapshot-'
-  const existing = fs
-    .readdirSync(dir)
-    .filter((f) => f.startsWith(prefix) && f.endsWith('.json'))
-    .sort()
+  const existing = (await fs.promises.readdir(dir)).filter((f) => f.startsWith(prefix) && f.endsWith('.json')).sort()
   const last = existing[existing.length - 1]
   const lastAt = last ? Number(last.slice(prefix.length, -'.json'.length)) : 0
   if (Date.now() - lastAt < SNAPSHOT_INTERVAL_MS) return
-  fs.writeFileSync(path.join(dir, prefix + Date.now() + '.json'), contents, 'utf-8')
+  await fs.promises.writeFile(path.join(dir, prefix + Date.now() + '.json'), contents, 'utf-8')
   const stale = existing.slice(0, Math.max(0, existing.length + 1 - MAX_SNAPSHOTS))
-  stale.forEach((f) => fs.unlinkSync(path.join(dir, f)))
+  for (const f of stale) await fs.promises.unlink(path.join(dir, f))
 }
 
 function forceSnapshot(id, contents) {
@@ -187,28 +184,70 @@ function forceSnapshot(id, contents) {
 // in memory here, the losing copy gets backed up alongside it first, so a
 // save can never make data actually disappear — worst case, a human has
 // to go compare two files by hand.
-function saveScript(script, expectedUpdatedAt, { forceSnapshot: force = false } = {}) {
-  if (!script || !script.id) throw new Error('saveScript requires a script with an id')
+//
+// Reading and writing here never blocks the app: the scripts folder can be a
+// synced drive (Google Drive...), where one save of a long script takes long
+// enough to make typing stutter if everything waits for it. Saves of the same
+// script run one after another, in the order they were asked for.
+const saveQueues = new Map() // script id -> promise of its last queued save
+
+function saveScript(script, expectedUpdatedAt, opts) {
+  if (!script || !script.id) return Promise.reject(new Error('saveScript requires a script with an id'))
+  const before = saveQueues.get(script.id) || Promise.resolve()
+  const mine = before.catch(() => {}).then(() => writeScript(script, expectedUpdatedAt, opts))
+  saveQueues.set(script.id, mine)
+  const done = () => {
+    if (saveQueues.get(script.id) === mine) saveQueues.delete(script.id)
+  }
+  mine.then(done, done)
+  return mine
+}
+
+// Resolves once nothing is being written, for one script or for all of them: true if it all worked.
+async function savesFinished(id) {
+  const waiting = id ? [saveQueues.get(id)] : [...saveQueues.values()]
+  const worked = await Promise.all(waiting.map((p) => Promise.resolve(p).then(() => true, () => false)))
+  return worked.every(Boolean)
+}
+
+// The `updatedAt` of everything this app instance wrote lately, per script. A
+// second save can be asked for before the first one's result is back, so its
+// `expectedUpdatedAt` is one save old; finding our own write on disk is not a
+// conflict. The folder watcher uses it too, to tell our writes from others'.
+const ownWrites = new Map()
+function noteOwnWrite(id, updatedAt) {
+  const list = ownWrites.get(id) || []
+  list.push(updatedAt)
+  if (list.length > 60) list.shift()
+  ownWrites.set(id, list)
+}
+function isOwnWrite(id, updatedAt) {
+  return (ownWrites.get(id) || []).includes(updatedAt)
+}
+
+async function writeScript(script, expectedUpdatedAt, { forceSnapshot: force = false } = {}) {
   const file = scriptPath(script.id)
   let conflict = false
   let backupFile = null
-  if (expectedUpdatedAt != null && fs.existsSync(file)) {
+  if (expectedUpdatedAt != null) {
+    let onDisk = null
     try {
-      const onDisk = JSON.parse(fs.readFileSync(file, 'utf-8'))
-      if (onDisk && onDisk.updatedAt != null && onDisk.updatedAt !== expectedUpdatedAt) {
-        conflict = true
-        backupFile = script.id + '.conflict-' + Date.now() + '.json'
-        fs.copyFileSync(file, path.join(ensureDir(), backupFile))
-      }
+      onDisk = JSON.parse(await fs.promises.readFile(file, 'utf-8'))
     } catch (err) {
-      // Unreadable/corrupt on-disk file — nothing sensible to compare
+      // Missing, unreadable or corrupt on-disk file — nothing sensible to compare
       // against or back up, just proceed with a normal save.
+    }
+    if (onDisk && onDisk.updatedAt != null && onDisk.updatedAt !== expectedUpdatedAt && !isOwnWrite(script.id, onDisk.updatedAt)) {
+      conflict = true
+      backupFile = script.id + '.conflict-' + Date.now() + '.json'
+      await fs.promises.copyFile(file, path.join(ensureDir(), backupFile))
     }
   }
   const contents = JSON.stringify(script, null, 2)
-  fs.writeFileSync(file, contents, 'utf-8')
+  noteOwnWrite(script.id, script.updatedAt) // before the write: the folder watcher can notice it right away
+  await fs.promises.writeFile(file, contents, 'utf-8')
   if (force) forceSnapshot(script.id, contents)
-  else maybeWriteSnapshot(script.id, contents)
+  else await maybeWriteSnapshot(script.id, contents)
   return { conflict, backupFile, updatedAt: script.updatedAt }
 }
 
@@ -248,6 +287,7 @@ function restoreFromHistory(id, file) {
     forceSnapshot(id, fs.readFileSync(mainFile, 'utf-8'))
   }
   restored.updatedAt = Date.now()
+  noteOwnWrite(id, restored.updatedAt)
   fs.writeFileSync(mainFile, JSON.stringify(restored, null, 2), 'utf-8')
   return restored
 }
@@ -271,6 +311,8 @@ export {
   ensureDir,
   loadAllScripts,
   saveScript,
+  savesFinished,
+  isOwnWrite,
   deleteScript,
   loadSettings,
   saveSettings,

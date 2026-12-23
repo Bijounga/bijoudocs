@@ -66,6 +66,13 @@ const api = {
     ipcRenderer.on('pad:closed', l)
     return () => ipcRenderer.removeListener('pad:closed', l)
   },
+  // The app window is about to close: save what is still unsaved, then answer (see main/index.js).
+  onFinishSaving: (cb) => {
+    const l = () => cb()
+    ipcRenderer.on('app:finishSaving', l)
+    return () => ipcRenderer.removeListener('app:finishSaving', l)
+  },
+  finishedSaving: (ok) => ipcRenderer.send('app:finishedSaving', ok),
   onZoomKey: (cb) => {
     const l = (_e, dir) => cb(dir)
     ipcRenderer.on('zoom:key', l)

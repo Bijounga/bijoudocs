@@ -60,6 +60,45 @@ function blurActiveEditableField() {
   }
 }
 
+// Opening a big map used to build and lay out every card before anything
+// appeared. The cards in view come first; the rest follow a batch at a time,
+// nearest first, while you can already pan and click. Returns the ids still to
+// come (null once all are there) — a card added meanwhile isn't in it, so it shows at once.
+const CARDS_PER_BATCH = 45
+function useCardsStillToCome(scriptId, nodes) {
+  const start = () => {
+    const ids = Object.keys(nodes).filter((id) => nodes[id].type !== 'problem')
+    if (ids.length <= CARDS_PER_BATCH * 2) return null
+    const view = validView(useStore.getState().mapViews[scriptId]) || { x: 60, y: 40, zoom: 1 }
+    const cx = (window.innerWidth / 2 - view.x) / view.zoom
+    const cy = (window.innerHeight / 2 - view.y) / view.zoom
+    const halfW = window.innerWidth / 2 / view.zoom
+    const halfH = window.innerHeight / 2 / view.zoom
+    const waiting = ids
+      .map((id) => ({ id, dx: Math.abs(nodes[id].x - cx), dy: Math.abs(nodes[id].y - cy) }))
+      .filter((c) => c.dx > halfW + 260 || c.dy > halfH + 260)
+      .sort((a, b) => a.dx + a.dy - (b.dx + b.dy))
+      .map((c) => c.id)
+    return waiting.length ? { scriptId, ids: new Set(waiting) } : null
+  }
+  const [waiting, setWaiting] = useState(start)
+  let now = waiting
+  if (waiting && waiting.scriptId !== scriptId) {
+    // Another script was opened with the map still up.
+    now = start()
+    setWaiting(now)
+  }
+  useEffect(() => {
+    if (!now) return undefined
+    const t = setTimeout(() => {
+      const rest = [...now.ids].slice(CARDS_PER_BATCH)
+      setWaiting(rest.length ? { scriptId, ids: new Set(rest) } : null)
+    }, 16)
+    return () => clearTimeout(t)
+  }, [now, scriptId])
+  return now ? now.ids : null
+}
+
 // Every map node type now carries its own real, content-driven
 // width/height, kept in sync from a ResizeObserver via
 // syncMapNodeMeasuredSize (see MapNode.jsx/IdeaNode.jsx/ChapterNode.jsx)
@@ -1383,6 +1422,8 @@ export default function MapView({ scriptId, script }) {
   const { order, litEdgeIds } = useMemo(() => computeMainThread(mapLayout), [mapLayout])
   // What each problem frame says: how many nodes are in it, and its way out.
   const hiddenIds = useMemo(() => foldedHidden(nodes), [nodes])
+  const stillToCome = useCardsStillToCome(scriptId, nodes)
+  const notYet = (id) => !!stillToCome && stillToCome.has(id)
   const { childCount, wayOutById, frames, depthById } = useMemo(() => {
     const counts = {}
     const outs = {}
@@ -1757,7 +1798,7 @@ export default function MapView({ scriptId, script }) {
           </svg>
           {script.sections.map((sec) => {
             const node = nodes[sec.id]
-            if (!node) return null
+            if (!node || notYet(sec.id)) return null
             return (
               <MapNode
                 key={sec.id}
@@ -1781,7 +1822,7 @@ export default function MapView({ scriptId, script }) {
             )
           })}
           {Object.entries(nodes)
-            .filter(([id, n]) => isIdeaNode(n) && !hiddenIds.has(id))
+            .filter(([id, n]) => isIdeaNode(n) && !hiddenIds.has(id) && !notYet(id))
             .map(([id, node]) => (
               <IdeaNode
                 key={id}
@@ -1803,7 +1844,7 @@ export default function MapView({ scriptId, script }) {
               />
             ))}
           {Object.entries(nodes)
-            .filter(([, n]) => isChapterNode(n))
+            .filter(([id, n]) => isChapterNode(n) && !notYet(id))
             .map(([id, node]) => (
               <ChapterNode
                 key={id}

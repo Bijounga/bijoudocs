@@ -122,8 +122,9 @@ export function followMainWindow(mainWin) {
   mainWin.on('restore', () => {
     if (isAlive()) padWin.showInactive()
   })
-  mainWin.on('close', () => {
-    mainClosing = true
+  mainWin.on('close', (e) => {
+    // Not when the close was put off (the app saves first, see index.js); it comes round again.
+    if (!e.defaultPrevented) mainClosing = true
   })
   mainWin.on('closed', () => {
     if (isAlive()) padWin.destroy()

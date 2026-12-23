@@ -34,6 +34,22 @@ export function wordCount(text) {
   return t ? t.split(/\s+/).length : 0
 }
 
+// Words in a line's rich text. The totals are worked out again after every
+// edit, for the whole script, so a line that hasn't changed is looked up
+// instead of being parsed again.
+const wordsByHtml = new Map()
+export function lineWordCount(html) {
+  if (!html) return 0
+  let n = wordsByHtml.get(html)
+  if (n === undefined) {
+    // Only text with a tag or an entity in it needs the HTML parser.
+    n = wordCount(/[<&]/.test(html) ? stripHtmlToText(html) : html)
+    if (wordsByHtml.size > 5000) wordsByHtml.clear()
+    wordsByHtml.set(html, n)
+  }
+  return n
+}
+
 function catInfo(script, id) {
   return script.categories.find((c) => c.id === id)
 }
@@ -49,7 +65,7 @@ export function sectionTimecodes(script) {
       if (l.sub) return // a subsection heading is a label, not script
       const cat = l.categoryId ? catInfo(script, l.categoryId) : null
       if (cat && cat.spoken === false) return
-      cum += (wordCount(stripHtmlToText(l.text)) / WPM) * 60
+      cum += (lineWordCount(l.text) / WPM) * 60
     })
     return { start, end: cum }
   })
@@ -63,7 +79,7 @@ export function totalWordCountAll(script) {
   script.sections.forEach((sec) => {
     sec.lines.forEach((l) => {
       if (l.sub) return
-      total += wordCount(stripHtmlToText(l.text))
+      total += lineWordCount(l.text)
     })
   })
   return total
