@@ -73,6 +73,8 @@ export default function ThemeTab() {
   const glassFrost = useStore((s) => s.glassFrost)
   const themeFamilyPick = useStore((s) => s.themeFamilyPick)
   const setGlassFrost = useStore((s) => s.setGlassFrost)
+  const wallpaperBlur = useStore((s) => s.wallpaperBlur)
+  const setWallpaperBlur = useStore((s) => s.setWallpaperBlur)
   const flowFade = useStore((s) => s.flowFade)
   const setFlowFade = useStore((s) => s.setFlowFade)
   const editorPageContrast = useStore((s) => s.editorPageContrast)
@@ -170,6 +172,19 @@ export default function ThemeTab() {
                 />
               ))}
             </div>
+          )}
+          {open && (activeVariant(baseThemeOf(theme), themeVariants) || {}).url && (
+            <label className="glass-frost" title="Blurs this theme's background picture. Each theme remembers its own amount">
+              Background blur
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={wallpaperBlur[baseThemeOf(theme)] || 0}
+                onChange={(e) => setWallpaperBlur(baseThemeOf(theme), +e.target.value)}
+                aria-label="Background blur"
+              />
+            </label>
           )}
           {open && (theme === 'liquidGlass' || theme === 'liquidGlassDark') && (
             <label className="glass-frost" title="How frosted the glass is: clear shows the picture sharply, frosted blurs it">

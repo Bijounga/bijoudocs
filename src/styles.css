@@ -765,6 +765,10 @@
   -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%);
   mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%);
 }
+/* The Background blur slider: the picture comes in already blurred (lib/wallpaper.js), the grid is drawn here. */
+[data-wallpaper-blur][data-theme='vaporwave'] .app-root::before {
+  filter: blur(var(--theme-wallpaper-blur));
+}
 [data-theme='vaporwave'] .main {
   background: transparent !important;
 }
@@ -11493,7 +11497,7 @@ body.is-resizing-panel .page-grip::after {
 
 /* xp · dark */
 [data-theme='xp'][data-variant='dark'] .app-root {
-  background: #3c3d3f var(--theme-wallpaper, url('./assets/bg/xp-bliss.webp')) no-repeat;
+  background-color: #3c3d3f;
 }
 [data-theme='xp'][data-variant='dark'] .editor-wrap,
 [data-theme='xp'][data-variant='dark'] .outline-list {
@@ -11602,7 +11606,7 @@ body.is-resizing-panel .page-grip::after {
   background: #141211;
 }
 [data-theme='minecraft'][data-variant='dark'] .app-root::after {
-  background: #202836 var(--theme-wallpaper, url('./assets/bg/mc-meadow.webp')) no-repeat;
+  background-color: #202836;
 }
 [data-theme='minecraft'][data-variant='dark'] .editor-wrap,
 [data-theme='minecraft'][data-variant='dark'] .outline-list {
@@ -11747,7 +11751,7 @@ body.is-resizing-panel .page-grip::after {
 
 /* aeroDark · black */
 [data-theme='aeroDark'][data-variant='black'] .app-root {
-  background: #090a0c var(--theme-wallpaper, url('./assets/aero-night.jpg')) no-repeat;
+  background-color: #090a0c;
 }
 [data-theme='aeroDark'][data-variant='black'] .editor-wrap,
 [data-theme='aeroDark'][data-variant='black'] .outline-list {

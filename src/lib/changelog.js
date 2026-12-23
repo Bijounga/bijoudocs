@@ -332,6 +332,10 @@ export const CHANGELOG = {
   '0.5.93': [
     'New Flow mode: while you write, the line you are on stays in the middle of the screen and the other lines fade back. Scroll or move the mouse and everything comes back. Ctrl+Alt+F, or the new button beside Focus mode',
     'How strong the fade is: the Flow mode fade slider at the top of the Theme tab'
+  ],
+  '0.5.94': [
+    'New Background blur slider in the Theme tab, under the background pictures. Only the picture blurs, and each theme remembers its own amount',
+    'The dark versions of Windows XP, Minecraft and Frutiger Aero now stretch their picture to fill the window like the other themes'
   ]
 }
 

@@ -22,6 +22,7 @@ import { useGlobalKeydown } from './hooks/useGlobalKeydown.js'
 import { installGlobalDragSelectListeners } from './state/dragSelect.js'
 import { THEME_TOKENS } from './lib/themeTokens.js'
 import { activeVariant } from './lib/themeVariants.js'
+import { showWallpaper } from './lib/wallpaper.js'
 import { startRefraction, stopRefraction } from './lib/glassRefraction.js'
 import { startFlow, stopFlow } from './lib/flowMode.js'
 import { themeAttrs, baseThemeOf } from './lib/themeFamilies.js'
@@ -40,6 +41,7 @@ export default function App() {
   const glassFrost = useStore((s) => s.glassFrost)
   const editorPageContrast = useStore((s) => s.editorPageContrast)
   const minimalMode = useStore((s) => s.minimalMode)
+  const wallpaperBlur = useStore((s) => s.wallpaperBlur)
   const flowMode = useStore((s) => s.flowMode)
   const flowFade = useStore((s) => s.flowFade)
   const scripts = useStore((s) => s.scripts)
@@ -124,47 +126,11 @@ export default function App() {
   }, [theme, loaded])
 
   // Themes with background variations (see themeVariants.js) read the chosen
-  // image from these variables; every other theme clears them.
+  // image from CSS variables; every other theme clears them.
+  const blur = wallpaperBlur[baseThemeOf(theme)] || 0
   useEffect(() => {
-    const root = document.documentElement.style
-    const v = activeVariant(baseThemeOf(theme), themeVariants)
-    if (v) {
-      // Absolute, because a relative url() inside a custom property can
-      // resolve against the stylesheet's folder instead of the page's in
-      // the packaged build (where asset URLs are './assets/...').
-      // A variant is either an image (url) or pure CSS (css: gradients).
-      root.setProperty('--theme-wallpaper', v.css || 'url("' + new URL(v.url, document.baseURI).href + '")')
-      // Repeating tiles (Doodle Club) set their own size, a number for a
-      // square tile or [width, height]; photos cover.
-      if (v.tile) {
-        const [tw, th] = Array.isArray(v.tile) ? v.tile : [v.tile, v.tile]
-        root.setProperty('--theme-wallpaper-size', tw + 'px ' + th + 'px')
-        root.setProperty('--theme-wallpaper-repeat', 'repeat')
-      } else {
-        root.removeProperty('--theme-wallpaper-size')
-        root.removeProperty('--theme-wallpaper-repeat')
-      }
-      root.setProperty('--theme-wallpaper-pos', v.position || 'center')
-      root.setProperty('--theme-wallpaper-render', v.pixel ? 'pixelated' : 'auto')
-      // A theme's built-in tint (Aero's green/blue wash) belongs to its own
-      // default photo only; other variants opt out with overlay: false.
-      if (v.overlay === false) {
-        root.setProperty('--theme-wallpaper-overlay', 'none')
-        root.setProperty('--theme-overlay-display', 'none')
-      } else {
-        root.removeProperty('--theme-wallpaper-overlay')
-        root.removeProperty('--theme-overlay-display')
-      }
-    } else {
-      root.removeProperty('--theme-wallpaper-overlay')
-      root.removeProperty('--theme-overlay-display')
-      root.removeProperty('--theme-wallpaper-size')
-      root.removeProperty('--theme-wallpaper-repeat')
-      root.removeProperty('--theme-wallpaper')
-      root.removeProperty('--theme-wallpaper-pos')
-      root.removeProperty('--theme-wallpaper-render')
-    }
-  }, [theme, themeVariants])
+    showWallpaper(activeVariant(baseThemeOf(theme), themeVariants), blur)
+  }, [theme, themeVariants, blur])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-editor-contrast', editorPageContrast ? 'on' : 'off')
